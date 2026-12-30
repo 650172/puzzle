@@ -9,6 +9,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
+#rot,#flip,#hint,#reset,#new{width:52px;height:52px;padding:0;display:grid;place-items:center}
+#rot,#flip{width:62px;height:62px}
+#rot svg,#flip svg{width:32px;height:32px}
+#hint,#reset,#new{width:44px;height:44px;background:transparent;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ink) 40%,transparent)}
+#hint svg,#reset svg,#new svg{width:22px;height:22px}
+#hint{margin-left:28px}
+nav{flex-wrap:wrap}
 *{touch-action:manipulation}
 :root{color-scheme:light;--bg:#dfeae8;--tray:#1f4e5a;--hole:#143a44;--ink:#12303a;--btn:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f2228;--tray:#24525e;--hole:#0c2a32;--ink:#e4f1ef;--btn:#1c3a43}}
@@ -47,7 +54,7 @@ button:disabled{opacity:.35}
 <main>
 <header><h1>알알이 퍼즐</h1><nav><button id="snd"></button><button id="prev" aria-label="이전 단계">◀</button><b id="lv"></b><button id="next" aria-label="다음 단계">▶</button></nav></header>
 <div id="board"></div>
-<nav style="justify-content:center"><button id="rot">↻ 90° 회전</button><button id="flip">⇆ 좌우 반전</button><button id="hint">힌트</button><button id="reset">다시</button></nav>
+<nav style="justify-content:center"><button id="rot" aria-label="90도 회전"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="10" height="10" rx="2"/><path d="M9 4h4a7 7 0 0 1 7 7v3M17 11.5l3 3 3-3"/></svg></button><button id="flip" aria-label="좌우 반전"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 10v4M12 18v3M9 6v12H3z"/><path d="M15 6v12h6z" fill="currentColor"/></svg></button><button id="hint" aria-label="힌트"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17c0-3-3-4-3-8a6 6 0 0 1 12 0c0 4-3 5-3 8zM9.5 21h5"/></svg></button><button id="reset" aria-label="처음부터 다시"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M7 2v4h4"/></svg></button><button id="new" aria-label="새 문제"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l10 10h4M3 17h4L17 7h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button></nav>
 <p id="msg" aria-live="polite"></p>
 <div id="pieces"></div>
 </main>
@@ -98,9 +105,14 @@ const SET=["xxxx/x...","xxx/xx.","x../x../xxx","xx../.xxx","xxxx/.x..","xxx/.x./
 const SOL=[[8,"117766631117606388977033899950328455500244445222"],[8,"222111880025114809255548099577440933764633377666"],[8,"008887790664879906447759066455521114335211333222"],[8,"888544448935554799352777193327661103222611000066"],[8,"666582226365888233555772344447113940771199900001"],[8,"211133372113377722258766999588860955546600004444"],[8,"273339992777339522274555664444856111888066110000"],[8,"000072220669777246993372466953334411555841115888"],[8,"885559668005499680354966203447712033471122237711"],[8,"488872224338777244333572419995661109555611000066"],[8,"005333660255533602599966022297718444471188847711"],[8,"222466112444461123576691335777993555079830000888"],[8,"322200113772011133720888537708665554999654444966"],[8,"778333662788833627799966222495110444451100005551"],[8,"000011136690811369998533667885327774555274444222"],[8,"888200008772333011722233117759991455569644445666"],[8,"028885550281115302221153007999337774963674444666"],[8,"669778886999782066117720511122205553340053334444"],[8,"155542221153477211534472883349778636999086660000"],[8,"999000026968880266684222177444451173355511773335"],[8,"066.....0688....06684...005844..5553477.1153427.1193327719993222"],[8,"411.....4113....44133...455539..7750399.2750696.2770666822200888"],[8,"011.....0111....05559...005993..7754933.2744883.2774863622248666"],[8,"555.....4501....45011...440117..4007779.8887299.8333269633222666"],[8,"773.....4733....47731...449311..4999115.2228555.2888065620000666"],[8,".500008..509998.555497883444477733222667.321116..321166."],[8,".008882..106682.110622251106655577444495.733499..773339."],[8,".888311..872311.777233197222539944445669.045556..000066."],[8,".110666..110646.912044449920088895222877.555337..533377."],[8,".788800..777803.222750332455509324665993.446119..466111."],[8,"844443338884331177....1127....91277555992220569600005666"],[8,"222911142399911423....4433....74388877756860755566600005"],[8,"944442229940000293....0233....77351166783511677855516688"],[8,"533399945553394451....0411....04117266087772600872226688"],[8,"881119663811999638....6633....77534444725554077250000222"],[7,"663322268833326685552478.500477751044971104999110"],[7,"366688836568003355590435.990441279041127774112227"],[7,"522266455526445772664037.114037711903381990038889"],[7,"883336648113364811166447.555497775299907520000222"],[7,"112227411277745127944555.994588893368633306660000"]];
 const OPEN='5555444433333322222222222111111111111111'; // 처음에 놓이는 조각 수
 const TIER=[['입문','#1f4e5a'],['중급','#2f4a78'],['고급','#5a3d72'],['달인','#6e3446']];
+let cur='',variant=0;
 function load(){
   level=Math.max(1,Math.min(SOL.length,reached,level|0));last=null;up=null;hints=0;
-  const [w,str]=SOL[level-1],r=rng(level*7919);
+  // v는 '새 문제'로 뽑은 번호. 같은 판 모양의 해답 중 하나와 처음 놓을 조각을 새로 고른다
+  let v=0;try{v=+localStorage.getItem('v'+level)||0}catch(e){}
+  if(variant){v=variant;variant=0;try{localStorage.setItem('v'+level,v)}catch(e){}}
+  const r=rng(level*7919+v*104729),i0=level-1,from=i0<20?0:i0-i0%5,len=i0<20?20:5;
+  const [w,str]=SOL[v?from+(v%len):i0];cur=str;
   W=w;N=str.length;H=N/W;
   const order=SET.map((_,i)=>i).sort(()=>r()-.5),given=order.slice(0,+OPEN[level-1]);
   pieces=SET.map((shp,i)=>{
@@ -115,7 +127,7 @@ function load(){
   try{localStorage.setItem('lv',level)}catch(e){}
   draw('조각을 판으로 끌어다 놓으세요');
 }
-function fill(){board=[...SOL[level-1][1]].map(c=>c==='.'?-2:-1);pieces.forEach((p,i)=>p.at&&p.at.forEach(c=>board[c]=i))}
+function fill(){board=[...cur].map(c=>c==='.'?-2:-1);pieces.forEach((p,i)=>p.at&&p.at.forEach(c=>board[c]=i))}
 function shape(el,p,i){
   el.textContent='';
   const w=Math.max(...p.s.map(c=>c[0]))+1,h=Math.max(...p.s.map(c=>c[1]))+1;
@@ -328,6 +340,7 @@ const label=()=>{$('snd').innerHTML=icon(!mute);$('snd').setAttribute('aria-labe
 $('snd').onclick=()=>{mute=!mute;try{localStorage.setItem('mute',mute?'1':'0')}catch(e){}label();unlock();plop()};
 label();
 $('reset').onclick=load;
+$('new').onclick=()=>{variant=1+Math.floor(Math.random()*1e6);load()};
 $('prev').onclick=()=>{level--;load()};
 $('next').onclick=()=>{level++;load()};
 addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
