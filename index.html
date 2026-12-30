@@ -6,9 +6,10 @@
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="apple-mobile-web-app-title" content="알알이 퍼즐">
 <meta name="claude:search" content="구슬을 이어 붙인 조각을 끌어다 8×6 판을 빈틈없이 채우는 한 손 퍼즐 게임. 단계마다 새 문제가 나오며 조각을 돌리고 뒤집을 수 있다. 휴대전화 터치에 맞춘 화면.">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
+*{touch-action:manipulation}
 :root{color-scheme:light;--bg:#dfeae8;--tray:#1f4e5a;--hole:#143a44;--ink:#12303a;--btn:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f2228;--tray:#24525e;--hole:#0c2a32;--ink:#e4f1ef;--btn:#1c3a43}}
 :root[data-theme=dark]{color-scheme:dark;--bg:#0f2228;--tray:#24525e;--hole:#0c2a32;--ink:#e4f1ef;--btn:#1c3a43}
@@ -83,6 +84,9 @@ const cheer=()=>{const [type,,,,vol,notes]=kit();notes.forEach((f,i)=>tone(f,f,i
 let level=1,pieces,board,sel,drag;
 try{level=+localStorage.getItem('lv')||1}catch(e){}
 
+// 깨서 열어 놓은 가장 높은 단계
+let reached=level;
+try{reached=Math.max(level,+localStorage.getItem('max')||1)}catch(e){}
 function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
 const near=i=>[i%W?i-1:-1,i%W<W-1?i+1:-1,i-W,i+W].filter(n=>n>=0&&n<N);
 function norm(s){
@@ -95,7 +99,7 @@ const SOL=[[8,"117766631117606388977033899950328455500244445222"],[8,"2221118800
 const OPEN='5555444433333322222222222111111111111111'; // 처음에 놓이는 조각 수
 const TIER=[['입문','#1f4e5a'],['중급','#2f4a78'],['고급','#5a3d72'],['달인','#6e3446']];
 function load(){
-  level=Math.max(1,Math.min(SOL.length,level|0));last=null;up=null;hints=0;
+  level=Math.max(1,Math.min(SOL.length,reached,level|0));last=null;up=null;hints=0;
   const [w,str]=SOL[level-1],r=rng(level*7919);
   W=w;N=str.length;H=N/W;
   const order=SET.map((_,i)=>i).sort(()=>r()-.5),given=order.slice(0,+OPEN[level-1]);
@@ -157,7 +161,8 @@ function draw(msg){
   const done=!board.includes(-1),count=pieces.filter(p=>p.at).length;
   if(last!==null&&count>last)done?cheer():plop();
   last=count;
-  $('lv').textContent=TIER[(level-1)/10|0][0]+' '+level;$('next').disabled=level>=SOL.length;$('prev').disabled=level<2;
+  $('lv').textContent=TIER[(level-1)/10|0][0]+' '+level;if(done&&level<SOL.length){reached=Math.max(reached,level+1);try{localStorage.setItem('max',reached)}catch(e){}}
+  $('next').disabled=level>=Math.min(reached,SOL.length);$('prev').disabled=level<2;
   $('msg').textContent=done?'★'.repeat(3-Math.min(2,hints))+' 판을 다 채웠어요!'+(level<SOL.length?' ▶를 눌러 다음 단계로 가세요':' 마지막 단계까지 해냈어요'):msg||(up?(fits()?'조각을 다시 누르면 내려놓아요':'겹쳐 있어요. 빈칸을 눌러 옮기거나 더 돌려 보세요'):'');
 }
 // 손가락에 가려지지 않게 끄는 조각은 위로 띄운다
@@ -325,6 +330,7 @@ label();
 $('reset').onclick=load;
 $('prev').onclick=()=>{level--;load()};
 $('next').onclick=()=>{level++;load()};
+addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 load();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
