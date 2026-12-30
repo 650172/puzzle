@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>알알이 퍼즐</title>
+<meta name="claude:search" content="구슬을 이어 붙인 조각을 끌어다 8×6 판을 빈틈없이 채우는 한 손 퍼즐 게임. 단계마다 새 문제가 나오며 조각을 돌리고 뒤집을 수 있다. 휴대전화 터치에 맞춘 화면.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light;--bg:#dfeae8;--tray:#1f4e5a;--hole:#143a44;--ink:#12303a;--btn:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f2228;--tray:#24525e;--hole:#0c2a32;--ink:#e4f1ef;--btn:#1c3a43}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f2228;--tray:#24525e;--hole:#0c2a32;--ink:#e4f1ef;--btn:#1c3a43}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo",sans-serif;-webkit-user-select:none;user-select:none}
+main{max-width:420px;margin:auto;padding:14px}
+header,nav{display:flex;gap:8px;align-items:center;justify-content:space-between}
+h1{font-size:24px;margin:0}
+button{font:inherit;color:var(--ink);background:var(--btn);border:0;border-radius:99px;padding:10px 14px}
+button:disabled{opacity:.35}
+#board{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;background:var(--tray);padding:10px;border-radius:22px;margin:12px 0;touch-action:none}
+.c{aspect-ratio:1;border-radius:50%;background:var(--hole)}
+.b{background:radial-gradient(circle at 35% 30%,#fffd 0,#fff8 9%,#fff0 32%),radial-gradient(circle at 42% 38%,#0000 38%,#0002 72%),var(--k)}
+#board,.p,#ghost{isolation:isolate}
+
+.no{opacity:.7}
+#board{position:relative}
+#float{width:max-content;position:absolute;display:grid;gap:3px;--g:3px;isolation:isolate;pointer-events:none;transform:translate(-2px,-7px);filter:drop-shadow(2px 9px 5px #000a)}
+#float i{position:relative;border-radius:50%}
+.c,.p i,#ghost i{position:relative}
+#ghost i{border-radius:50%}
+.r::after,.d::before{content:'';position:absolute;z-index:-1;background:linear-gradient(var(--a),#0001,#fff3 40%,#0000 60%,#0002),var(--k)}
+.r::after{--a:180deg}.d::before{--a:90deg}
+.r::after{left:80%;width:calc(40% + var(--g));top:15%;height:70%;clip-path:polygon(0 0,10% 13%,22% 23%,35% 29%,50% 31%,65% 29%,78% 23%,90% 13%,100% 0,100% 100%,90% 87%,78% 77%,65% 71%,50% 69%,35% 71%,22% 77%,10% 87%,0 100%)}
+.d::before{top:80%;height:calc(40% + var(--g));left:15%;width:70%;clip-path:polygon(0 0,13% 10%,23% 22%,29% 35%,31% 50%,29% 65%,23% 78%,13% 90%,0 100%,100% 100%,87% 90%,77% 78%,71% 65%,69% 50%,71% 35%,77% 22%,87% 10%,100% 0)}
+#board,#ghost{--g:3px}.p{--g:1px}
+#msg{min-height:1.4em;text-align:center;margin:10px 0}
+#pieces{align-items:center;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}
+.p{display:grid;gap:1px;padding:8px;border-radius:14px;touch-action:none;place-content:center;min-width:52px;min-height:52px}
+.p.on{background:var(--btn);outline:2px solid var(--ink)}
+.p i{width:15px;height:15px;border-radius:50%}
+#ghost{position:fixed;left:0;top:0;pointer-events:none;display:none;gap:3px;}
+</style>
+</head>
+<body>
+<main>
+<header><h1>알알이 퍼즐</h1><nav><button id="prev" aria-label="이전 단계">◀</button><b id="lv"></b><button id="next" aria-label="다음 단계">▶</button></nav></header>
+<div id="board"></div>
+<nav style="justify-content:center"><button id="rot">↻ 90° 회전</button><button id="flip">⇆ 좌우 반전</button><button id="hint">힌트</button><button id="reset">다시</button></nav>
+<p id="msg" aria-live="polite"></p>
+<div id="pieces"></div>
+</main>
+<div id="ghost"></div>
+<script>
+const W=8,H=6,N=W*H,$=id=>document.getElementById(id);
+const COL=['#ff6b6b','#ffa94d','#ffd43b','#94d82d','#38d9a9','#3bc9db','#4dabf7','#748ffc','#b197fc','#f783ac','#e8590c','#ced4da','#a9745b','#2f9e44','#c2255c','#99e9f2'];
+let level=1,pieces,board,sel,drag;
+try{level=+localStorage.getItem('lv')||1}catch(e){}
+
+function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
+const near=i=>[i%W?i-1:-1,i%W<W-1?i+1:-1,i-W,i+W].filter(n=>n>=0&&n<N);
+function split(r){
+  for(;;){
+    const g=Array(N).fill(-1),out=[];let ok=true;
+    for(let s=0;s<N&&ok;s++){
+      if(g[s]>=0)continue;
+      const cells=[s],size=4+Math.floor(r()*2);g[s]=out.length;
+      while(cells.length<size){
+        const f=cells.flatMap(near).filter(n=>g[n]<0);
+        if(!f.length)break;
+        const n=f[Math.floor(r()*f.length)];g[n]=out.length;cells.push(n);
+      }
+      ok=cells.length>=4;out.push(cells);
+    }
+    if(ok&&out.length<=COL.length)return out;
+  }
+}
+function norm(s){
+  const x=Math.min(...s.map(p=>p[0])),y=Math.min(...s.map(p=>p[1]));
+  return s.map(p=>[p[0]-x,p[1]-y]).sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
+}
+function load(){
+  up=null;
+  const r=rng(level*7919),parts=split(r);
+  const order=parts.map((_,i)=>i).sort(()=>r()-.5);
+  const open=Math.min(parts.length,6+level);
+  pieces=parts.map((cells,i)=>{
+    let s=norm(cells.map(c=>[c%W,c/W|0]));
+    const sol=cells,fixed=order.indexOf(i)>=open;
+    if(!fixed)for(let t=r()*4|0;t--;)s=norm(s.map(([x,y])=>[-y,x]));
+    return{s,sol,at:fixed?sol:null};
+  });
+  sel=pieces.findIndex(p=>!p.at);
+  try{localStorage.setItem('lv',level)}catch(e){}
+  draw('조각을 판으로 끌어다 놓으세요');
+}
+function fill(){board=Array(N).fill(-1);pieces.forEach((p,i)=>p.at&&p.at.forEach(c=>board[c]=i))}
+function shape(el,p,i){
+  el.textContent='';
+  const w=Math.max(...p.s.map(c=>c[0]))+1,h=Math.max(...p.s.map(c=>c[1]))+1;
+  el.style.gridTemplate=`repeat(${h},auto)/repeat(${w},auto)`;
+  p.s.forEach(([x,y])=>{const d=document.createElement('i');d.className='b'+(p.s.some(c=>c[0]===x+1&&c[1]===y)?' r':'')+(p.s.some(c=>c[0]===x&&c[1]===y+1)?' d':'');d.style.cssText=`--k:${COL[i]};grid-area:${y+1}/${x+1}`;el.append(d)});
+}
+let up=null; // 판 위에 살짝 떠 있는 조각
+const size=s=>[Math.max(...s.map(c=>c[0]))+1,Math.max(...s.map(c=>c[1]))+1];
+function spot(){ // 뜬 조각의 중심에서 가장 가까운 칸
+  const p=pieces[up.i],[w,h]=size(p.s),x=Math.max(0,Math.min(W-w,Math.round(up.cx-w/2))),y=Math.max(0,Math.min(H-h,Math.round(up.cy-h/2)));
+  return p.s.map(([a,b])=>(y+b)*W+x+a);
+}
+const fits=()=>spot().every(c=>board[c]<0);
+function settle(){
+  if(!up)return;
+  const p=pieces[up.i];fill();
+  if(fits())p.at=spot();else{p.at=up.back.at;p.s=up.back.s}
+  up=null;fill();
+}
+function lift(i){
+  settle();
+  const p=pieces[i];
+  up={i,cx:(Math.min(...p.at.map(c=>c%W))+Math.max(...p.at.map(c=>c%W))+1)/2,cy:(Math.min(...p.at.map(c=>c/W|0))+Math.max(...p.at.map(c=>c/W|0))+1)/2,back:{at:p.at,s:p.s}};
+  p.at=null;sel=i;draw();
+}
+function draw(msg){
+  fill();
+  $('board').innerHTML=board.map((i,c)=>i<0?`<div class="c" data-c="${c}"></div>`:`<div class="c b${c%W<W-1&&board[c+1]===i?' r':''}${board[c+W]===i?' d':''}" data-c="${c}" style="--k:${COL[i]}"></div>`).join('');
+  if(up){
+    const f=document.createElement('div'),cell=$('board').children[0],w=cell.offsetWidth,[sw,sh]=size(pieces[up.i].s);
+    f.id='float';shape(f,pieces[up.i],up.i);
+    f.querySelectorAll('i').forEach(d=>d.style.width=d.style.height=w+'px');
+    f.style.left=cell.offsetLeft+(up.cx-sw/2)*(w+3)+'px';f.style.top=cell.offsetTop+(up.cy-sh/2)*(w+3)+'px';
+    if(!fits())f.className='no';
+    $('board').append(f);
+  }
+  $('pieces').textContent='';
+  pieces.forEach((p,i)=>{
+    if(p.at||(up&&up.i===i)||(drag&&drag.home&&drag.i===i))return;
+    const el=document.createElement('div');el.className='p'+(i===sel?' on':'');shape(el,p,i);el.style.width=el.style.height=Math.max(...size(p.s))*16-1+'px'; // 돌려도 칸 크기가 같아 자리가 밀리지 않는다
+    el.onpointerdown=e=>start(e,i);$('pieces').append(el);
+  });
+  const done=board.every(i=>i>=0);
+  $('lv').textContent=level+'단계';$('prev').disabled=level<2;
+  $('msg').textContent=done?'판을 다 채웠어요! ▶를 눌러 다음 단계로 가세요':msg||(up?(fits()?'조각을 다시 누르면 내려놓아요':'겹쳐 있어요. 빈칸을 눌러 옮기거나 더 돌려 보세요'):'');
+}
+// 손가락에 가려지지 않게 끄는 조각은 위로 띄운다
+function start(e,i,onBoard){
+  e.preventDefault();
+  if(e.target.hasPointerCapture(e.pointerId))e.target.releasePointerCapture(e.pointerId);
+  drag={i,x:e.clientX,y:e.clientY,moved:false,cells:null,onBoard};
+  if(!onBoard){settle();sel=i;draw()}
+}
+function target(){
+  const p=pieces[drag.i],a=$('board').children[0].getBoundingClientRect(),step=a.width+3;
+  const gr=$('ghost').getBoundingClientRect();
+  const cx=Math.round((gr.left-a.left)/step),cy=Math.round((gr.top-a.top)/step);
+  const cells=p.s.map(([dx,dy])=>{const u=cx+dx,v=cy+dy;return u>=0&&u<W&&v>=0&&v<H&&board[v*W+u]<0?v*W+u:-1});
+  return cells.includes(-1)?null:cells;
+}
+addEventListener('pointermove',e=>{
+  if(!drag||(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<12))return;
+  if(!drag.moved&&drag.onBoard){
+    const p=pieces[drag.i];
+    if(up&&up.i===drag.i){drag.home=up.back;up=null}else{settle();drag.home={at:p.at,s:p.s}}
+    p.at=null;sel=drag.i;draw();
+  }
+  drag.moved=true;
+  const g=$('ghost'),w=$('board').children[0].offsetWidth;
+  shape(g,pieces[drag.i],drag.i);g.style.display='grid';
+  g.querySelectorAll('i').forEach(d=>d.style.width=d.style.height=w+'px');
+  g.style.transform=`translate(${e.clientX-g.offsetWidth/2}px,${e.clientY-g.offsetHeight-30}px)`;
+  drag.cells=target();g.classList.toggle('no',!drag.cells);
+});
+function end(e,cancel){
+  if(!drag)return;
+  const d=drag,p=pieces[d.i];drag=null;$('ghost').style.display='none';
+  if(d.moved){
+    if(!cancel&&d.cells){p.at=d.cells;sel=d.i}
+    // 판 안의 놓을 수 없는 곳이면 원래 자리로, 판 밖이면 아래 목록으로
+    else if(d.home&&(cancel||e.clientY<$('board').getBoundingClientRect().bottom)){p.at=d.home.at;p.s=d.home.s}
+    draw();
+  }else if(d.onBoard&&!cancel){
+    if(!up||up.i!==d.i)lift(d.i);
+    else{if(fits()){p.at=spot();up=null}draw()}
+  }
+}
+addEventListener('pointerup',e=>end(e));
+addEventListener('pointercancel',e=>end(e,true));
+$('board').onpointerdown=e=>{
+  if(e.target.dataset.c===undefined)return;
+  const c=+e.target.dataset.c;
+  if(up&&spot().includes(c))return start(e,up.i,true);
+  if(board[c]>=0)return start(e,board[c],true);
+  if(up){ // 빈칸을 누르면 뜬 조각을 그쪽으로 옮긴다
+    const [w,h]=size(pieces[up.i].s);
+    up.cx=Math.max(0,Math.min(W-w,(c%W)-(w>>1)))+w/2;up.cy=Math.max(0,Math.min(H-h,(c/W|0)-(h>>1)))+h/2;draw();
+  }
+};
+// 알을 하나씩 세로축 둘레로 돌려서, 납작해지지 않고 둥근 채로 뒤집는다
+let stopFlip=()=>{};
+function flip3d(el){
+  const beads=[...el.querySelectorAll('i')],rs=beads.map(b=>b.getBoundingClientRect()),w=rs[0].width;
+  const xs=rs.map(r=>r.left+w/2),ys=rs.map(r=>r.top+w/2);
+  const cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;
+  const layer=document.createElement('div');
+  layer.style.cssText='position:fixed;inset:0;pointer-events:none;isolation:isolate;filter:drop-shadow(1px 4px 3px #0006)';
+  const add=css=>{const d=document.createElement('div');d.style.cssText='position:absolute;'+css;layer.append(d);return d};
+  const balls=beads.map(b=>{const d=add('border-radius:50%');d.className='b';d.style.setProperty('--k',b.style.getPropertyValue('--k'));return d});
+  const links=[];
+  beads.forEach((b,a)=>xs.forEach((x,c)=>{
+    const side=Math.abs(ys[c]-ys[a])<2&&x>xs[a]&&x-xs[a]<w*1.5,under=Math.abs(x-xs[a])<2&&ys[c]>ys[a]&&ys[c]-ys[a]<w*1.5;
+    if(side||under)links.push({a,c,side,d:add(`background:linear-gradient(${side?180:90}deg,#0001,#fff3 40%,#0000 60%,#0002),${b.style.getPropertyValue('--k')}`)});
+  }));
+  document.body.append(layer);el.style.visibility='hidden';
+  let id,t0;
+  stopFlip=()=>{cancelAnimationFrame(id);layer.remove();el.style.visibility=''};
+  const frame=now=>{
+    t0??=now;
+    const t=Math.min(1,(now-t0)/280),e=t*t*(3-2*t),q=Math.PI*(1-e),lift=Math.sin(q);
+    const pts=xs.map((x,i)=>{
+      const rel=x-cx,z=rel*lift,k=1;
+      return{x:cx+rel*Math.cos(q)*k,y:cy+(ys[i]-cy)*k-4*lift,s:w*k,z:Math.round(z)};
+    });
+    pts.forEach((p,i)=>Object.assign(balls[i].style,{left:p.x-p.s/2+'px',top:p.y-p.s/2+'px',width:p.s+'px',height:p.s+'px',zIndex:2*p.z+1000}));
+    links.forEach(({a,c,side,d})=>{
+      const A=pts[a],B=pts[c],thick=.7*w,len=Math.max(0,Math.abs(side?B.x-A.x:B.y-A.y)-.6*w),from=Math.min(side?A.x:A.y,side?B.x:B.y)+.3*w;
+      Object.assign(d.style,{left:(side?from:A.x-thick/2)+'px',top:(side?A.y-thick/2:from)+'px',width:(side?len:thick)+'px',height:(side?thick:len)+'px',clipPath:side?'polygon(0 0,10% 13%,22% 23%,35% 29%,50% 31%,65% 29%,78% 23%,90% 13%,100% 0,100% 100%,90% 87%,78% 77%,65% 71%,50% 69%,35% 71%,22% 77%,10% 87%,0 100%)':'polygon(0 0,13% 10%,23% 22%,29% 35%,31% 50%,29% 65%,23% 78%,13% 90%,0 100%,100% 100%,87% 90%,77% 78%,71% 65%,69% 50%,71% 35%,77% 22%,87% 10%,100% 0)',zIndex:A.z+B.z+999});
+    });
+    if(t<1)id=requestAnimationFrame(frame);else stopFlip();
+  };
+  frame(performance.now());
+}
+function turn(f,from){
+  stopFlip();
+  const p=pieces[sel];if(!p)return;
+  if(p.at)lift(sel); // 방금 놓은 조각은 띄운 뒤 돌린다
+  p.s=norm(p.s.map(f));
+  draw();
+  const el=up?$('float'):$('pieces').querySelector('.on');
+  if(el&&!matchMedia('(prefers-reduced-motion:reduce)').matches)from==='scaleX(-1)'?flip3d(el):el.animate([{transform:(up?'translate(-2px,-7px) ':'')+from},{transform:up?'translate(-2px,-7px)':'none'}],{duration:300,easing:'ease-out'});
+}
+$('rot').onclick=()=>turn(([x,y])=>[-y,x],'rotate(-90deg)')
+$('flip').onclick=()=>turn(([x,y])=>[-x,y],'scaleX(-1)')
+// 주어진 판(b)의 빈칸을 남은 조각(rest)으로 채우는 방법을 찾는다
+function solve(b,rest,limit){
+  const vars=rest.map(i=>{
+    const all=new Map();let s=pieces[i].s;
+    for(let f=0;f<2;f++){for(let t=0;t<4;t++){s=norm(s.map(([x,y])=>[-y,x]));all.set(''+s,s)}s=norm(s.map(([x,y])=>[-x,y]))}
+    return{i,os:[...all.values()],used:false};
+  });
+  const out=[];let n=0;
+  const dead=()=>{ // 4칸보다 작은 빈 구역은 채울 수 없다
+    const seen=[];
+    for(let c=0;c<N;c++){
+      if(b[c]>=0||seen[c])continue;
+      const q=[c];seen[c]=1;
+      for(let k=0;k<q.length;k++)for(const m of near(q[k]))if(b[m]<0&&!seen[m]){seen[m]=1;q.push(m)}
+      if(q.length<4)return true;
+    }
+    return false;
+  };
+  const go=()=>{
+    const c=b.indexOf(-1);if(c<0)return true;
+    if(++n>limit)return false;
+    for(const v of vars){
+      if(v.used)continue;
+      for(const s of v.os){
+        const ox=c%W-s[0][0],oy=(c/W|0)-s[0][1];
+        if(!s.every(([x,y])=>x+ox>=0&&x+ox<W&&y+oy<H&&b[(y+oy)*W+x+ox]<0))continue;
+        const cells=s.map(([x,y])=>(y+oy)*W+x+ox);
+        cells.forEach(k=>b[k]=v.i);v.used=true;
+        if(!dead()&&go()){out.push({i:v.i,s,cells});return true}
+        cells.forEach(k=>b[k]=-1);v.used=false;
+      }
+    }
+    return false;
+  };
+  return !dead()&&go()?out:null;
+}
+function hint(){
+  settle();fill();
+  if(!board.includes(-1))return draw();
+  const placed=pieces.map((p,i)=>i).filter(i=>pieces[i].at);
+  const attempt=(drop,limit)=>solve(board.map(i=>drop.includes(i)?-1:i),pieces.map((p,i)=>i).filter(i=>!pieces[i].at||drop.includes(i)),limit);
+  const found=attempt([],3e5);
+  let msg;
+  if(found){
+    const m=found[found.length-1],p=pieces[m.i];p.s=m.s;p.at=m.cells;sel=m.i;
+    msg='지금 놓은 조각은 그대로 두고 하나를 더 놓았어요';
+  }else{ // 가장 적은 수의 조각만 뺀다
+    let drop=placed.map(i=>[i]).find(d=>attempt(d,2e4));
+    if(!drop)placed.some((i,k)=>placed.slice(k+1).some(j=>attempt([i,j],5e3)&&(drop=[i,j])));
+    if(!drop)drop=placed.filter(i=>!pieces[i].sol.every(c=>pieces[i].at.includes(c)));
+    drop.forEach(i=>pieces[i].at=null);
+    msg=`지금 배치로는 완성하기 어려워 조각 ${drop.length}개를 아래로 뺐어요`;
+  }
+  draw(msg);
+}
+$('hint').onclick=hint;
+$('reset').onclick=load;
+$('prev').onclick=()=>{level--;load()};
+$('next').onclick=()=>{level++;load()};
+load();
+</script>
+</body>
+</html>
