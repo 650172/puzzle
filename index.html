@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>알알이 퍼즐</title>
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-title" content="알알이 퍼즐">
 <meta name="claude:search" content="구슬을 이어 붙인 조각을 끌어다 8×6 판을 빈틈없이 채우는 한 손 퍼즐 게임. 단계마다 새 문제가 나오며 조각을 돌리고 뒤집을 수 있다. 휴대전화 터치에 맞춘 화면.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -297,6 +299,7 @@ $('reset').onclick=load;
 $('prev').onclick=()=>{level--;load()};
 $('next').onclick=()=>{level++;load()};
 load();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
